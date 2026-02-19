@@ -77,7 +77,6 @@ void prepareMessage68(uint8_t *message);
 void prepareMessage4F(uint8_t *message);
 void prepareMessage8C(uint8_t *message);
 void prepareMessage24(uint8_t *message);
-void prepareMessageCB(uint8_t *message);
 
 // ---- EcoFlow CAN Rx Processor ----
 void processEcoFlowCAN(const twai_message_t &rx);
