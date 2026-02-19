@@ -150,10 +150,10 @@ void setupServerRoutes(AsyncWebServer &server) {
     uint16_t minMv = 0, maxMv = 0;
     int n = (int) bms.get_num_cells();
 
-    for (int i = 1; i <= n; i++) {
+    for (int i = 0; i < n; i++) {
       float cv = bms.get_cell_voltage(i); // volts
       uint16_t mv = (uint16_t) lround(cv * 1000.0f);
-      if (i == 1 || mv < minMv) minMv = mv;
+      if (i == 0 || mv < minMv) minMv = mv;
       if (mv > maxMv) maxMv = mv;
     }
 
