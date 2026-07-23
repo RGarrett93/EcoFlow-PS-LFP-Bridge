@@ -966,7 +966,7 @@ void ecoflowMessagesInit() {
 // ================= EcoFlow CAN Rx Processor =================
 
 void processEcoFlowCAN(const twai_message_t &rx) {
-  
+
   uint32_t id = rx.identifier;
   uint32_t fullID = id & 0x1FFFFFFF;
 
@@ -982,15 +982,22 @@ void processEcoFlowCAN(const twai_message_t &rx) {
 
   static uint8_t bmsLimitFrames[BMS_LIMIT_FRAME_COUNT][8];
   static uint8_t bmsLimitFrameLen[BMS_LIMIT_FRAME_COUNT] = {0};
+
   static bool bmsLimitFrameReceived[BMS_LIMIT_FRAME_COUNT] = {
     false, false, false, false, false
   };
+
   static uint32_t bmsLimitLastTime = 0;
 
   auto reset_bms_limit_sequence = [&]() {
     memset(bmsLimitFrames, 0, sizeof(bmsLimitFrames));
     memset(bmsLimitFrameLen, 0, sizeof(bmsLimitFrameLen));
-    memset(bmsLimitFrameReceived, 0, sizeof(bmsLimitFrameReceived));
+    memset(
+      bmsLimitFrameReceived,
+      0,
+      sizeof(bmsLimitFrameReceived)
+    );
+
     bmsLimitLastTime = 0;
   };
 
@@ -1004,19 +1011,26 @@ void processEcoFlowCAN(const twai_message_t &rx) {
 
     // Frame 0 must contain byte 7 for the XOR key.
     if (bmsLimitFrameLen[0] < 8) {
-      streamDebug("BMS limit sequence invalid: frame 0 shorter than 8 bytes");
+      streamDebug(
+        "BMS limit sequence invalid: frame 0 shorter than 8 bytes"
+      );
+
       reset_bms_limit_sequence();
       return true;
     }
 
     // Frame 3 must contain bytes 1 and 2.
     if (bmsLimitFrameLen[3] < 3) {
-      streamDebug("BMS limit sequence invalid: frame 3 shorter than 3 bytes");
+      streamDebug(
+        "BMS limit sequence invalid: frame 3 shorter than 3 bytes"
+      );
+
       reset_bms_limit_sequence();
       return true;
     }
 
-    const uint8_t xorKey = bmsLimitFrames[0][7];
+    const uint8_t xorKey =
+      bmsLimitFrames[0][7];
 
     const uint8_t upperLimit =
       bmsLimitFrames[3][1] ^ xorKey;
@@ -1025,40 +1039,66 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       bmsLimitFrames[3][2] ^ xorKey;
 
     // Perform basic sanity checking before changing the live config.
-    const bool upperValid = upperLimit <= 100;
-    const bool lowerValid = lowerLimit <= 100;
-    const bool relationshipValid = lowerLimit < upperLimit;
+    const bool upperValid =
+      upperLimit <= 100;
 
-    char dbg[192];
+    const bool lowerValid =
+      lowerLimit <= 100;
 
-    if (upperValid && lowerValid && relationshipValid) {
-      const uint8_t oldUpper = config.bmsChgUp;
-      const uint8_t oldLower = config.bmsChgDn;
+    const bool relationshipValid =
+      lowerLimit < upperLimit;
 
-      config.bmsChgUp = upperLimit;
-      config.bmsChgDn = lowerLimit;
+    char dbg[224];
 
-      snprintf(
-        dbg,
-        sizeof(dbg),
-        "BMS limits decoded from 451406: XOR=0x%02X "
-        "Upper=%u%% (was %u%%), Lower=%u%% (was %u%%)",
-        xorKey,
-        config.bmsChgUp,
-        oldUpper,
-        config.bmsChgDn,
-        oldLower
-      );
+    if (
+      upperValid &&
+      lowerValid &&
+      relationshipValid
+    ) {
+      if (config.batt) {
+        const uint8_t oldUpper =
+          config.bmsChgUp;
 
-      streamDebug(dbg);
-      Serial.println(dbg);
+        const uint8_t oldLower =
+          config.bmsChgDn;
+
+        config.bmsChgUp = upperLimit;
+        config.bmsChgDn = lowerLimit;
+
+        snprintf(
+          dbg,
+          sizeof(dbg),
+          "BMS automatic update from 451406: XOR=0x%02X "
+          "Upper=%u%% (was %u%%), Lower=%u%% (was %u%%)",
+          xorKey,
+          config.bmsChgUp,
+          oldUpper,
+          config.bmsChgDn,
+          oldLower
+        );
+
+      } else {
+        snprintf(
+          dbg,
+          sizeof(dbg),
+          "BMS limits received from 451406 but automatic update "
+          "is disabled: XOR=0x%02X Received Upper=%u%% "
+          "Lower=%u%%, Current Upper=%u%% Lower=%u%%",
+          xorKey,
+          upperLimit,
+          lowerLimit,
+          config.bmsChgUp,
+          config.bmsChgDn
+        );
+      }
 
     } else {
       snprintf(
         dbg,
         sizeof(dbg),
         "BMS limits rejected from 451406: XOR=0x%02X "
-        "Upper=%u Lower=%u upperValid=%u lowerValid=%u relationValid=%u",
+        "Upper=%u Lower=%u upperValid=%u lowerValid=%u "
+        "relationValid=%u",
         xorKey,
         upperLimit,
         lowerLimit,
@@ -1066,10 +1106,10 @@ void processEcoFlowCAN(const twai_message_t &rx) {
         lowerValid,
         relationshipValid
       );
-
-      streamDebug(dbg);
-      Serial.println(dbg);
     }
+
+    streamDebug(dbg);
+    Serial.println(dbg);
 
     reset_bms_limit_sequence();
     return true;
@@ -1082,13 +1122,16 @@ void processEcoFlowCAN(const twai_message_t &rx) {
     fullID >= BMS_LIMIT_FIRST_ID &&
     fullID <= BMS_LIMIT_LAST_ID
   ) {
-    const uint32_t offset = fullID - BMS_LIMIT_FIRST_ID;
+    const uint32_t offset =
+      fullID - BMS_LIMIT_FIRST_ID;
 
     if ((offset % BMS_LIMIT_ID_STEP) == 0) {
-      const uint32_t calculatedIndex = offset / BMS_LIMIT_ID_STEP;
+      const uint32_t calculatedIndex =
+        offset / BMS_LIMIT_ID_STEP;
 
       if (calculatedIndex < BMS_LIMIT_FRAME_COUNT) {
-        bmsLimitFrameIndex = (int)calculatedIndex;
+        bmsLimitFrameIndex =
+          (int)calculatedIndex;
       }
     }
   }
@@ -1098,7 +1141,9 @@ void processEcoFlowCAN(const twai_message_t &rx) {
     bmsLimitFrameIndex < BMS_LIMIT_FRAME_COUNT
   ) {
     const uint8_t copyLen =
-      rx.data_length_code > 8 ? 8 : rx.data_length_code;
+      rx.data_length_code > 8
+        ? 8
+        : rx.data_length_code;
 
     // Clear the slot first in case the frame is shorter than a
     // previously received frame.
@@ -1114,22 +1159,30 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       copyLen
     );
 
-    bmsLimitFrameLen[bmsLimitFrameIndex] = copyLen;
-    bmsLimitFrameReceived[bmsLimitFrameIndex] = true;
-    bmsLimitLastTime = millis();
+    bmsLimitFrameLen[bmsLimitFrameIndex] =
+      copyLen;
+
+    bmsLimitFrameReceived[bmsLimitFrameIndex] =
+      true;
+
+    bmsLimitLastTime =
+      millis();
 
     char dbg[112];
+
     snprintf(
       dbg,
       sizeof(dbg),
-      "BMS limit sequence frame %d/4 received: ID=0x%08lX DLC=%u",
+      "BMS limit sequence frame %d/4 received: "
+      "ID=0x%08lX DLC=%u",
       bmsLimitFrameIndex,
       (unsigned long)fullID,
       copyLen
     );
+
     streamDebug(dbg);
 
-    // This will return immediately until all five frames are present.
+    // This returns immediately until all five frames are present.
     (void)process_bms_limit_sequence();
   }
 
@@ -1166,12 +1219,12 @@ void processEcoFlowCAN(const twai_message_t &rx) {
   static bool active = false;
   static uint32_t lastTime = 0;
 
-  // Dynamic fields for the in-progress message
+  // Dynamic fields for the in-progress message.
   static bool lenKnown = false;
   static uint16_t payloadLen = 0;
   static size_t targetTotal = 0;
 
-  // Monitoring
+  // Monitoring.
   static uint16_t typeCount[256] = {0};
 
   static uint8_t curType = 0xFF;
@@ -1205,26 +1258,38 @@ void processEcoFlowCAN(const twai_message_t &rx) {
     }
 
     if (have + dlc > MSG14001_BUF_CAP) {
-      dlc = (uint8_t)(MSG14001_BUF_CAP - have);
+      dlc =
+        (uint8_t)(MSG14001_BUF_CAP - have);
     }
 
     if (dlc == 0) {
       return;
     }
 
-    memcpy(&buf[have], data, dlc);
+    memcpy(
+      &buf[have],
+      data,
+      dlc
+    );
+
     have += dlc;
     lastTime = millis();
 
     // Capture message type as soon as it is available.
-    if (!curTypeValid && have >= (IDX_TYPE + 1)) {
+    if (
+      !curTypeValid &&
+      have >= (IDX_TYPE + 1)
+    ) {
       curType = buf[IDX_TYPE];
       curTypeValid = true;
     }
 
     // Determine payload length once the first four header bytes
     // have arrived.
-    if (!lenKnown && have >= (IDX_LEN_HI + 1)) {
+    if (
+      !lenKnown &&
+      have >= (IDX_LEN_HI + 1)
+    ) {
       payloadLen =
         (uint16_t)buf[IDX_LEN_LO] |
         ((uint16_t)buf[IDX_LEN_HI] << 8);
@@ -1254,7 +1319,10 @@ void processEcoFlowCAN(const twai_message_t &rx) {
     }
 
     // Tracker is available when the complete header is buffered.
-    if (!curTrackerValid && have >= MSG14001_HDR_LEN) {
+    if (
+      !curTrackerValid &&
+      have >= MSG14001_HDR_LEN
+    ) {
       curTrackerBE =
         ((uint16_t)buf[IDX_TRK0] << 8) |
         (uint16_t)buf[IDX_TRK1];
@@ -1276,19 +1344,28 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       return false;
     }
 
-    const uint8_t msg_type = buf[IDX_TYPE];
-    const uint8_t xor_key = buf[IDX_XOR];
+    const uint8_t msg_type =
+      buf[IDX_TYPE];
 
-    const uint8_t t0 = buf[IDX_TRK0];
-    const uint8_t t1 = buf[IDX_TRK1];
+    const uint8_t xor_key =
+      buf[IDX_XOR];
+
+    const uint8_t t0 =
+      buf[IDX_TRK0];
+
+    const uint8_t t1 =
+      buf[IDX_TRK1];
 
     const uint16_t trackerBE =
       ((uint16_t)t0 << 8) |
       (uint16_t)t1;
 
     // CRC16 at end: high byte followed by low byte.
-    const uint8_t crc_hi = buf[targetTotal - 2];
-    const uint8_t crc_lo = buf[targetTotal - 1];
+    const uint8_t crc_hi =
+      buf[targetTotal - 2];
+
+    const uint8_t crc_lo =
+      buf[targetTotal - 1];
 
     const uint16_t crc =
       ((uint16_t)crc_hi << 8) |
@@ -1310,11 +1387,18 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       char serial[17] = {0};
       bool printable = payloadLen >= 19;
 
-      for (int i = 0; i < 16 && (i + 3) < payloadLen; ++i) {
-        const uint8_t c = decoded[3 + i];
+      for (
+        int i = 0;
+        i < 16 && (i + 3) < payloadLen;
+        ++i
+      ) {
+        const uint8_t c =
+          decoded[3 + i];
 
         serial[i] =
-          is_printable(c) ? (char)c : '?';
+          is_printable(c)
+            ? (char)c
+            : '?';
 
         if (!is_printable(c)) {
           printable = false;
@@ -1328,7 +1412,8 @@ void processEcoFlowCAN(const twai_message_t &rx) {
           sizeof(SerialPS) - 1
         );
 
-        SerialPS[sizeof(SerialPS) - 1] = '\0';
+        SerialPS[sizeof(SerialPS) - 1] =
+          '\0';
 
       } else {
         SerialPS[0] = '\0';
@@ -1340,7 +1425,8 @@ void processEcoFlowCAN(const twai_message_t &rx) {
         dbg,
         sizeof(dbg),
         "14001 OK type=C4 len=%u cnt=%u XOR=0x%02X "
-        "CRC=%04X tracker=%02X%02X (BE=0x%04X) serial=%s%s",
+        "CRC=%04X tracker=%02X%02X (BE=0x%04X) "
+        "serial=%s%s",
         payloadLen,
         (unsigned)typeCount[msg_type],
         xor_key,
@@ -1349,7 +1435,9 @@ void processEcoFlowCAN(const twai_message_t &rx) {
         t1,
         trackerBE,
         serial,
-        printable ? "" : " (non-printable/missing)"
+        printable
+          ? ""
+          : " (non-printable/missing)"
       );
 
       streamDebug(dbg);
@@ -1357,7 +1445,10 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       // Save the heartbeat XOR key for the 3C response.
       xor3C = xor_key;
 
-      if (config.canTxEnabled && config.message3C) {
+      if (
+        config.canTxEnabled &&
+        config.message3C
+      ) {
         ecoflowSend3C();
       }
 
@@ -1386,7 +1477,10 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       if (trackerBE == 0x0105) {
         xor8C = xor_key;
 
-        if (config.canTxEnabled && config.message8C) {
+        if (
+          config.canTxEnabled &&
+          config.message8C
+        ) {
           ecoflowSend8C();
         }
       }
@@ -1394,7 +1488,10 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       if (trackerBE == 0x0141) {
         xor24 = xor_key;
 
-        if (config.canTxEnabled && config.message24) {
+        if (
+          config.canTxEnabled &&
+          config.message24
+        ) {
           ecoflowSend24();
         }
       }
@@ -1402,64 +1499,146 @@ void processEcoFlowCAN(const twai_message_t &rx) {
     } else if (msg_type == 0xCB) {
       if (trackerBE == 0x2031) {
         const uint8_t reportedUpper =
-          payloadLen >= 1 ? decoded[0] : 0;
+          payloadLen >= 1
+            ? decoded[0]
+            : 0;
 
-        char dbg[160];
-
-        snprintf(
-          dbg,
-          sizeof(dbg),
-          "14001 OK type=CB len=%u cnt=%u XOR=0x%02X "
-          "CRC=%04X BE=0x%04X Upper Limit=%u",
-          payloadLen,
-          (unsigned)typeCount[msg_type],
-          xor_key,
-          crc,
-          trackerBE,
-          reportedUpper
-        );
-
-        streamDebug(dbg);
+        char dbg[224];
 
         xorCB = xor_key;
 
-        if (payloadLen >= 1 && reportedUpper <= 100) {
-          config.bmsChgUp = reportedUpper;
+        if (
+          payloadLen >= 1 &&
+          reportedUpper <= 100
+        ) {
+          if (config.batt) {
+            const uint8_t oldUpper =
+              config.bmsChgUp;
+
+            config.bmsChgUp =
+              reportedUpper;
+
+            snprintf(
+              dbg,
+              sizeof(dbg),
+              "14001 type=CB tracker=0x2031 "
+              "BMS automatic upper-limit update: "
+              "XOR=0x%02X CRC=%04X "
+              "Upper=%u%% (was %u%%)",
+              xor_key,
+              crc,
+              config.bmsChgUp,
+              oldUpper
+            );
+
+          } else {
+            snprintf(
+              dbg,
+              sizeof(dbg),
+              "14001 type=CB tracker=0x2031 "
+              "upper limit received but automatic update "
+              "is disabled: Received=%u%% Current=%u%% "
+              "XOR=0x%02X CRC=%04X",
+              reportedUpper,
+              config.bmsChgUp,
+              xor_key,
+              crc
+            );
+          }
+
+        } else {
+          snprintf(
+            dbg,
+            sizeof(dbg),
+            "14001 type=CB tracker=0x2031 invalid "
+            "upper limit: len=%u value=%u XOR=0x%02X "
+            "CRC=%04X",
+            payloadLen,
+            reportedUpper,
+            xor_key,
+            crc
+          );
         }
 
-        if (config.canTxEnabled && config.messageCB) {
+        streamDebug(dbg);
+
+        if (
+          config.canTxEnabled &&
+          config.messageCB
+        ) {
           ecoflowSendCB2031();
         }
       }
 
       if (trackerBE == 0x2033) {
         const uint8_t reportedLower =
-          payloadLen >= 1 ? decoded[0] : 0;
+          payloadLen >= 1
+            ? decoded[0]
+            : 0;
 
-        char dbg[160];
-
-        snprintf(
-          dbg,
-          sizeof(dbg),
-          "14001 OK type=CB len=%u cnt=%u XOR=0x%02X "
-          "CRC=%04X BE=0x%04X Lower Limit=%u",
-          payloadLen,
-          (unsigned)typeCount[msg_type],
-          xor_key,
-          crc,
-          trackerBE,
-          reportedLower
-        );
-
-        streamDebug(dbg);
+        char dbg[224];
 
         xorCB = xor_key;
 
-        if (payloadLen >= 1 && reportedLower <= 100) {
-          config.bmsChgDn = reportedLower;
+        if (
+          payloadLen >= 1 &&
+          reportedLower <= 100
+        ) {
+          if (config.batt) {
+            const uint8_t oldLower =
+              config.bmsChgDn;
+
+            config.bmsChgDn =
+              reportedLower;
+
+            snprintf(
+              dbg,
+              sizeof(dbg),
+              "14001 type=CB tracker=0x2033 "
+              "BMS automatic lower-limit update: "
+              "XOR=0x%02X CRC=%04X "
+              "Lower=%u%% (was %u%%)",
+              xor_key,
+              crc,
+              config.bmsChgDn,
+              oldLower
+            );
+
+          } else {
+            snprintf(
+              dbg,
+              sizeof(dbg),
+              "14001 type=CB tracker=0x2033 "
+              "lower limit received but automatic update "
+              "is disabled: Received=%u%% Current=%u%% "
+              "XOR=0x%02X CRC=%04X",
+              reportedLower,
+              config.bmsChgDn,
+              xor_key,
+              crc
+            );
+          }
+
+        } else {
+          snprintf(
+            dbg,
+            sizeof(dbg),
+            "14001 type=CB tracker=0x2033 invalid "
+            "lower limit: len=%u value=%u XOR=0x%02X "
+            "CRC=%04X",
+            payloadLen,
+            reportedLower,
+            xor_key,
+            crc
+          );
         }
 
-        if (config.canTxEnabled && config.messageCB) {
+        streamDebug(dbg);
+
+        if (
+          config.canTxEnabled &&
+          config.messageCB
+        ) {
           ecoflowSendCB2033();
         }
       }
@@ -1469,7 +1648,9 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       int previewPosition = 0;
 
       const int show =
-        payloadLen < 8 ? payloadLen : 8;
+        payloadLen < 8
+          ? payloadLen
+          : 8;
 
       for (int i = 0; i < show; ++i) {
         previewPosition += snprintf(
@@ -1485,9 +1666,9 @@ void processEcoFlowCAN(const twai_message_t &rx) {
       snprintf(
         dbg,
         sizeof(dbg),
-        "14001 OK type=0x%02X len=%u cnt=%u XOR=0x%02X "
-        "CRC=%04X tracker=%02X%02X (BE=0x%04X) "
-        "payload[0..%d]=%s",
+        "14001 OK type=0x%02X len=%u cnt=%u "
+        "XOR=0x%02X CRC=%04X tracker=%02X%02X "
+        "(BE=0x%04X) payload[0..%d]=%s",
         msg_type,
         payloadLen,
         (unsigned)typeCount[msg_type],
@@ -1496,7 +1677,9 @@ void processEcoFlowCAN(const twai_message_t &rx) {
         t0,
         t1,
         trackerBE,
-        show > 0 ? show - 1 : 0,
+        show > 0
+          ? show - 1
+          : 0,
         preview
       );
 
@@ -1517,15 +1700,25 @@ void processEcoFlowCAN(const twai_message_t &rx) {
     active = true;
     lastTime = millis();
 
-    append_bytes(rx.data, rx.data_length_code);
+    append_bytes(
+      rx.data,
+      rx.data_length_code
+    );
 
     streamDebug("14001 start");
 
   } else if (fullID == MSG14001_MID_ID) {
-    append_bytes(rx.data, rx.data_length_code);
+    append_bytes(
+      rx.data,
+      rx.data_length_code
+    );
 
   } else if (fullID == MSG14001_END_ID) {
-    append_bytes(rx.data, rx.data_length_code);
+    append_bytes(
+      rx.data,
+      rx.data_length_code
+    );
+
     (void)try_finish();
   }
 
@@ -1535,11 +1728,16 @@ void processEcoFlowCAN(const twai_message_t &rx) {
 
   if (
     bmsLimitLastTime != 0 &&
-    millis() - bmsLimitLastTime > BMS_LIMIT_TIMEOUT_MS
+    millis() - bmsLimitLastTime >
+      BMS_LIMIT_TIMEOUT_MS
   ) {
     bool sequenceHadFrames = false;
 
-    for (int i = 0; i < BMS_LIMIT_FRAME_COUNT; ++i) {
+    for (
+      int i = 0;
+      i < BMS_LIMIT_FRAME_COUNT;
+      ++i
+    ) {
       if (bmsLimitFrameReceived[i]) {
         sequenceHadFrames = true;
         break;
@@ -1547,7 +1745,9 @@ void processEcoFlowCAN(const twai_message_t &rx) {
     }
 
     if (sequenceHadFrames) {
-      streamDebug("BMS limit 451406 sequence timeout - reset");
+      streamDebug(
+        "BMS limit 451406 sequence timeout - reset"
+      );
     }
 
     reset_bms_limit_sequence();
@@ -1555,9 +1755,13 @@ void processEcoFlowCAN(const twai_message_t &rx) {
 
   if (
     active &&
-    millis() - lastTime > MSG14001_TIMEOUT_MS
+    millis() - lastTime >
+      MSG14001_TIMEOUT_MS
   ) {
-    streamDebug("14001 timeout - reset");
+    streamDebug(
+      "14001 timeout - reset"
+    );
+
     reset_state();
   }
 
@@ -1568,7 +1772,8 @@ void processEcoFlowCAN(const twai_message_t &rx) {
   if (config.rxlogging) {
     char logBuffer[96];
 
-    const double ts = now_seconds();
+    const double ts =
+      now_seconds();
 
     int len = snprintf(
       logBuffer,
