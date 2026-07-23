@@ -39,8 +39,8 @@ struct Config {
   uint8_t temp = 20;
   uint32_t disruntime = 1;
   uint32_t chgruntime = 1;
-  uint8_t bmsChgUp = 70;
-  uint8_t bmsChgDn = 30;
+  uint8_t bmsChgUp = 100;
+  uint8_t bmsChgDn = 5;
   bool flagCB = false;
   char serialStr[17] = "M102Z3B4ZE5H1234";
   bool txlogging = true;
@@ -55,7 +55,7 @@ struct Config {
   bool message5C = true;
   bool message68 = true;
   bool message4F = true;
-  bool message8C = true;
+  bool message8C = false; //Disabled by default as battery upper and lower limit from PS 5 frames is no longer sent when enabled
   bool message24 = true;
   bool acout5C = false;
   bool moschg = false;
